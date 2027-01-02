@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "dev.workers.ninorhamos.dora_social_app.twa",
+      "sha256_cert_fingerprints": [
+        "3C:44:75:EA:4B:77:85:A9:ED:6E:FA:67:10:D4:02:FA:F2:37:C8:0D:AC:8E:09:BB:3D:5C:01:24:90:2C:F6:D7"
+      ]
+    }
+  }
+]

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <script>
+      (function () {
+        try {
+          var params = new URLSearchParams(window.location.search);
+          var raw = (params.get('tema') || params.get('theme') || '').trim().toLowerCase();
+          if (raw === 'dark' || raw === 'escuro') {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+            var darkStyle = document.createElement('style');
+            darkStyle.id = 'dora-theme-preload';
+            darkStyle.textContent = 'html, body { background-color: #0C1116 !important; }';
+            document.head.appendChild(darkStyle);
+          } else if (raw === 'light' || raw === 'claro') {
+            document.documentElement.classList.remove('dark');
+            document.documentElement.style.colorScheme = 'light';
+            var lightStyle = document.createElement('style');
+            lightStyle.id = 'dora-theme-preload';
+            lightStyle.textContent = 'html, body { background-color: #EEF3F8 !important; }';
+            document.head.appendChild(lightStyle);
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>Dora Social - Serviços</title>
+    <meta
+      name="description"
+      content="Dora Social - Serviços: mapas interativos, rotas, saúde, emergência, clima, câmbio, feriados e utilidades públicas gratuitas com dados abertos."
+    />
+    <meta property="og:title" content="Dora Social - Serviços" />
+    <meta
+      property="og:description"
+      content="Dora Social - Serviços: mapas interativos, rotas, saúde, emergência, clima, câmbio, feriados e utilidades públicas gratuitas com dados abertos."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#16794a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Dora Serviços" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,400..800;1,14..32,400..800&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      html,
+      body {
+        background-color: #16794A;
+        margin: 0;
+      }
+    </style>
+  <link rel="stylesheet" href="https://generic34.github.io/dora-config/tema.css" />
+  </head>
+  <body class="bg-[#16794A] text-[#111827] selection:bg-[#16794a]/20 selection:text-[#115E39]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

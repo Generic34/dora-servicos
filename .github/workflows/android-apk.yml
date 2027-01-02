@@ -1,0 +1,495 @@
+name: Build Android APK - Dora Social
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Instalar dependências e compilar web
+        env:
+          VITE_GIPHY_API_KEY: ${{ secrets.VITE_GIPHY_API_KEY }}
+        run: |
+          npm install --legacy-peer-deps
+          npm run build
+
+      - name: Configurar Capacitor e gerar Android
+        run: |
+          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/app @capacitor/browser @capacitor/splash-screen @capacitor/share --legacy-peer-deps
+          rm -f capacitor.config.ts
+          echo '{"appId":"com.dorasocial.app","appName":"Dora Social","webDir":"dist","android":{"backgroundColor":"#16794A"},"plugins":{"SplashScreen":{"launchAutoHide":false,"backgroundColor":"#16794A","showSpinner":false,"androidScaleType":"CENTER_CROP"}}}' > capacitor.config.json
+          npx cap add android
+          npx cap sync android
+
+      - name: Gerar ícone (logo verde em fundo branco) e splash (logo branca em fundo verde)
+        run: |
+          python3 -m venv /tmp/imgvenv
+          /tmp/imgvenv/bin/pip install --quiet pillow
+          /tmp/imgvenv/bin/python - << 'PY'
+          import os, glob
+          from PIL import Image
+
+          res_dir = "android/app/src/main/res"
+          logo_path = "assets/icon-only.png"
+          custom_fg_path = "assets/icon-foreground.png"
+
+          if not os.path.exists(logo_path):
+              found = os.listdir("assets") if os.path.exists("assets") else []
+              raise SystemExit(f"ERRO: {logo_path} não encontrado. Arquivos em assets/: {found}")
+
+          # 1. Remove vetores/ícones e splashes padrão do template Android (riscos azuis)
+          for p in [
+              os.path.join(res_dir, "drawable/ic_launcher_background.xml"),
+              os.path.join(res_dir, "drawable-v24/ic_launcher_foreground.xml"),
+              os.path.join(res_dir, "drawable/splash.png"),
+          ]:
+              if os.path.exists(p):
+                  os.remove(p)
+          for p in glob.glob(os.path.join(res_dir, "drawable-*/splash.png")):
+              os.remove(p)
+
+          logo_white = Image.open(logo_path).convert("RGBA")
+
+          # Se existir assets/icon-foreground.png usa ele; senão pinta icon-only.png de #16794A
+          if os.path.exists(custom_fg_path):
+              logo_green = Image.open(custom_fg_path).convert("RGBA")
+          else:
+              alpha = logo_white.getchannel("A")
+              logo_green = Image.new("RGBA", logo_white.size, (0x16, 0x79, 0x4A, 255))
+              logo_green.putalpha(alpha)
+
+          def fit_center(img, canvas_size, fill_ratio, bg_rgba):
+              cw, ch = canvas_size
+              canvas = Image.new("RGBA", (cw, ch), bg_rgba)
+              bbox = img.getbbox()
+              cropped = img.crop(bbox) if bbox else img
+              max_w = int(min(cw, ch) * fill_ratio)
+              max_h = max_w
+              ratio = min(max_w / cropped.width, max_h / cropped.height)
+              nw, nh = max(1, int(cropped.width * ratio)), max(1, int(cropped.height * ratio))
+              resized = cropped.resize((nw, nh), Image.Resampling.LANCZOS)
+              canvas.paste(resized, ((cw - nw) // 2, (ch - nh) // 2), resized)
+              return canvas
+
+          # 2. Gera todos os mipmaps do ícone (adaptativo + legado + redondo)
+          densities = {
+              "mdpi": (48, 108),
+              "hdpi": (72, 162),
+              "xhdpi": (96, 216),
+              "xxhdpi": (144, 324),
+              "xxxhdpi": (192, 432),
+          }
+          for d, (legacy_px, fg_px) in densities.items():
+              mdir = os.path.join(res_dir, f"mipmap-{d}")
+              os.makedirs(mdir, exist_ok=True)
+              fg = fit_center(logo_green, (fg_px, fg_px), 0.56, (0, 0, 0, 0))
+              fg.save(os.path.join(mdir, "ic_launcher_foreground.png"))
+              legacy = fit_center(logo_green, (legacy_px, legacy_px), 0.68, (255, 255, 255, 255))
+              legacy.save(os.path.join(mdir, "ic_launcher.png"))
+              legacy.save(os.path.join(mdir, "ic_launcher_round.png"))
+
+          # 3. Força ic_launcher.xml e ic_launcher_round.xml para fundo branco + foreground PNG
+          anydpi = os.path.join(res_dir, "mipmap-anydpi-v26")
+          os.makedirs(anydpi, exist_ok=True)
+          adaptive_xml = (
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+              '    <background android:drawable="@color/ic_launcher_background" />\n'
+              '    <foreground android:drawable="@mipmap/ic_launcher_foreground" />\n'
+              '</adaptive-icon>\n'
+          )
+          for fname in ("ic_launcher.xml", "ic_launcher_round.xml"):
+              with open(os.path.join(anydpi, fname), "w", encoding="utf-8") as f:
+                  f.write(adaptive_xml)
+
+          # 4. Gera Splash Android 12+ (logo branca com margem segura para máscara circular)
+          nodpi = os.path.join(res_dir, "drawable-nodpi")
+          os.makedirs(nodpi, exist_ok=True)
+          splash_icon = fit_center(logo_white, (1080, 1080), 0.46, (0, 0, 0, 0))
+          splash_icon.save(os.path.join(nodpi, "splash_icon.png"))
+
+          # 5. Gera Splash do plugin @capacitor/splash-screen (fundo #16794A + logo branca)
+          splash_full = fit_center(logo_white, (1080, 1920), 0.34, (0x16, 0x79, 0x4A, 255))
+          splash_full.save(os.path.join(nodpi, "splash.png"))
+          print("Ícone e Splash gerados com sucesso.")
+          PY
+
+      - name: Configurar permissões e deep link no AndroidManifest
+        run: |
+          node -e '
+            const fs = require("fs");
+            const file = "android/app/src/main/AndroidManifest.xml";
+            let xml = fs.readFileSync(file, "utf8");
+            const perms = `
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+              <application`;
+            xml = xml.replace("<application", perms);
+            const deepLink = `
+              <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="dorasocial" android:host="oauth" />
+              </intent-filter>
+            </activity>`;
+            xml = xml.replace("</activity>", deepLink);
+            fs.writeFileSync(file, xml);
+          '
+
+      - name: Configurar temas, splash Android 12+ e cores das barras
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const resDir = "android/app/src/main/res";
+            const valuesDir = path.join(resDir, "values");
+            fs.mkdirSync(valuesDir, { recursive: true });
+
+            fs.writeFileSync(
+              path.join(valuesDir, "ic_launcher_background.xml"),
+              [
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+                "<resources>",
+                "    <color name=\"ic_launcher_background\">#FFFFFF</color>",
+                "</resources>"
+              ].join("\n") + "\n"
+            );
+
+            fs.writeFileSync(
+              path.join(valuesDir, "styles.xml"),
+              [
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+                "<resources>",
+                "    <style name=\"AppTheme\" parent=\"Theme.AppCompat.Light.DarkActionBar\">",
+                "        <item name=\"colorPrimary\">#16794A</item>",
+                "        <item name=\"colorPrimaryDark\">#16794A</item>",
+                "        <item name=\"colorAccent\">#16794A</item>",
+                "    </style>",
+                "    <style name=\"AppTheme.NoActionBar\" parent=\"Theme.AppCompat.DayNight.NoActionBar\">",
+                "        <item name=\"windowActionBar\">false</item>",
+                "        <item name=\"windowNoTitle\">true</item>",
+                "        <item name=\"android:windowBackground\">#16794A</item>",
+                "        <item name=\"android:statusBarColor\">#16794A</item>",
+                "        <item name=\"android:navigationBarColor\">#EEF3F8</item>",
+                "        <item name=\"android:windowLightStatusBar\">false</item>",
+                "    </style>",
+                "    <style name=\"AppTheme.NoActionBarLaunch\" parent=\"Theme.SplashScreen\">",
+                "        <item name=\"windowSplashScreenBackground\">#16794A</item>",
+                "        <item name=\"windowSplashScreenAnimatedIcon\">@drawable/splash_icon</item>",
+                "        <item name=\"postSplashScreenTheme\">@style/AppTheme.NoActionBar</item>",
+                "    </style>",
+                "</resources>"
+              ].join("\n") + "\n"
+            );
+
+            const v27Dir = path.join(resDir, "values-v27");
+            fs.mkdirSync(v27Dir, { recursive: true });
+            fs.writeFileSync(
+              path.join(v27Dir, "styles.xml"),
+              [
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+                "<resources>",
+                "    <style name=\"AppTheme.NoActionBar\" parent=\"Theme.AppCompat.DayNight.NoActionBar\">",
+                "        <item name=\"windowActionBar\">false</item>",
+                "        <item name=\"windowNoTitle\">true</item>",
+                "        <item name=\"android:windowBackground\">#16794A</item>",
+                "        <item name=\"android:statusBarColor\">#16794A</item>",
+                "        <item name=\"android:navigationBarColor\">#EEF3F8</item>",
+                "        <item name=\"android:windowLightStatusBar\">false</item>",
+                "        <item name=\"android:windowLightNavigationBar\">true</item>",
+                "    </style>",
+                "</resources>"
+              ].join("\n") + "\n"
+            );
+
+            const v27NightDir = path.join(resDir, "values-night-v27");
+            fs.mkdirSync(v27NightDir, { recursive: true });
+            fs.writeFileSync(
+              path.join(v27NightDir, "styles.xml"),
+              [
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+                "<resources>",
+                "    <style name=\"AppTheme.NoActionBar\" parent=\"Theme.AppCompat.DayNight.NoActionBar\">",
+                "        <item name=\"windowActionBar\">false</item>",
+                "        <item name=\"windowNoTitle\">true</item>",
+                "        <item name=\"android:windowBackground\">#16794A</item>",
+                "        <item name=\"android:statusBarColor\">#16794A</item>",
+                "        <item name=\"android:navigationBarColor\">#0C1116</item>",
+                "        <item name=\"android:windowLightStatusBar\">false</item>",
+                "        <item name=\"android:windowLightNavigationBar\">false</item>",
+                "    </style>",
+                "</resources>"
+              ].join("\n") + "\n"
+            );
+
+            const v31Dir = path.join(resDir, "values-v31");
+            fs.mkdirSync(v31Dir, { recursive: true });
+            fs.writeFileSync(
+              path.join(v31Dir, "styles.xml"),
+              [
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+                "<resources>",
+                "    <style name=\"AppTheme.NoActionBarLaunch\" parent=\"Theme.SplashScreen\">",
+                "        <item name=\"windowSplashScreenBackground\">#16794A</item>",
+                "        <item name=\"windowSplashScreenAnimatedIcon\">@drawable/splash_icon</item>",
+                "        <item name=\"android:windowSplashScreenBackground\">#16794A</item>",
+                "        <item name=\"android:windowSplashScreenAnimatedIcon\">@drawable/splash_icon</item>",
+                "        <item name=\"postSplashScreenTheme\">@style/AppTheme.NoActionBar</item>",
+                "    </style>",
+                "</resources>"
+              ].join("\n") + "\n"
+            );
+
+            const varsFile = "android/variables.gradle";
+            let compileSdk = 34;
+            if (fs.existsSync(varsFile)) {
+              const m = fs.readFileSync(varsFile, "utf8").match(/compileSdkVersion\s*=\s*(\d+)/);
+              if (m) compileSdk = parseInt(m[1], 10);
+            }
+            if (compileSdk >= 35) {
+              const v35Dir = path.join(resDir, "values-v35");
+              fs.mkdirSync(v35Dir, { recursive: true });
+              fs.writeFileSync(
+                path.join(v35Dir, "styles.xml"),
+                [
+                  "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+                  "<resources>",
+                  "    <style name=\"AppTheme.NoActionBar\" parent=\"Theme.AppCompat.DayNight.NoActionBar\">",
+                  "        <item name=\"windowActionBar\">false</item>",
+                  "        <item name=\"windowNoTitle\">true</item>",
+                  "        <item name=\"android:windowOptOutEdgeToEdgeEnforcement\">true</item>",
+                  "        <item name=\"android:windowBackground\">#16794A</item>",
+                  "        <item name=\"android:statusBarColor\">#16794A</item>",
+                  "        <item name=\"android:navigationBarColor\">#EEF3F8</item>",
+                  "        <item name=\"android:windowLightStatusBar\">false</item>",
+                  "        <item name=\"android:windowLightNavigationBar\">true</item>",
+                  "    </style>",
+                  "</resources>"
+                ].join("\n") + "\n"
+              );
+
+              const v35NightDir = path.join(resDir, "values-night-v35");
+              fs.mkdirSync(v35NightDir, { recursive: true });
+              fs.writeFileSync(
+                path.join(v35NightDir, "styles.xml"),
+                [
+                  "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+                  "<resources>",
+                  "    <style name=\"AppTheme.NoActionBar\" parent=\"Theme.AppCompat.DayNight.NoActionBar\">",
+                  "        <item name=\"windowActionBar\">false</item>",
+                  "        <item name=\"windowNoTitle\">true</item>",
+                  "        <item name=\"android:windowOptOutEdgeToEdgeEnforcement\">true</item>",
+                  "        <item name=\"android:windowBackground\">#16794A</item>",
+                  "        <item name=\"android:statusBarColor\">#16794A</item>",
+                  "        <item name=\"android:navigationBarColor\">#0C1116</item>",
+                  "        <item name=\"android:windowLightStatusBar\">false</item>",
+                  "        <item name=\"android:windowLightNavigationBar\">false</item>",
+                  "    </style>",
+                  "</resources>"
+                ].join("\n") + "\n"
+              );
+            }
+          '
+
+      - name: Injetar plugin nativo de música tocando (Android NowPlaying) e cores das barras
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const pkgDir = "android/app/src/main/java/com/dorasocial/app";
+            fs.mkdirSync(pkgDir, { recursive: true });
+
+            fs.writeFileSync(
+              path.join(pkgDir, "MediaNotificationListener.java"),
+              [
+                "package com.dorasocial.app;",
+                "",
+                "import android.service.notification.NotificationListenerService;",
+                "",
+                "public class MediaNotificationListener extends NotificationListenerService {",
+                "}"
+              ].join("\n") + "\n"
+            );
+
+            fs.writeFileSync(
+              path.join(pkgDir, "NowPlayingPlugin.java"),
+              [
+                "package com.dorasocial.app;",
+                "",
+                "import android.content.ComponentName;",
+                "import android.content.Context;",
+                "import android.content.Intent;",
+                "import android.media.MediaMetadata;",
+                "import android.media.session.MediaController;",
+                "import android.media.session.MediaSessionManager;",
+                "import android.media.session.PlaybackState;",
+                "import android.provider.Settings;",
+                "import com.getcapacitor.JSObject;",
+                "import com.getcapacitor.Plugin;",
+                "import com.getcapacitor.PluginCall;",
+                "import com.getcapacitor.PluginMethod;",
+                "import com.getcapacitor.annotation.CapacitorPlugin;",
+                "import java.util.List;",
+                "",
+                "@CapacitorPlugin(name = \"NowPlaying\")",
+                "public class NowPlayingPlugin extends Plugin {",
+                "    @PluginMethod",
+                "    public void hasPermission(PluginCall call) {",
+                "        String enabled = Settings.Secure.getString(",
+                "            getContext().getContentResolver(),",
+                "            \"enabled_notification_listeners\"",
+                "        );",
+                "        boolean granted = enabled != null && enabled.contains(getContext().getPackageName());",
+                "        JSObject ret = new JSObject();",
+                "        ret.put(\"granted\", granted);",
+                "        call.resolve(ret);",
+                "    }",
+                "",
+                "    @PluginMethod",
+                "    public void requestPermission(PluginCall call) {",
+                "        Intent intent = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);",
+                "        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);",
+                "        getContext().startActivity(intent);",
+                "        call.resolve();",
+                "    }",
+                "",
+                "    @PluginMethod",
+                "    public void getCurrentTrack(PluginCall call) {",
+                "        JSObject ret = new JSObject();",
+                "        try {",
+                "            MediaSessionManager mgr = (MediaSessionManager) getContext().getSystemService(Context.MEDIA_SESSION_SERVICE);",
+                "            ComponentName cn = new ComponentName(getContext(), MediaNotificationListener.class);",
+                "            List<MediaController> controllers = mgr.getActiveSessions(cn);",
+                "            for (MediaController controller : controllers) {",
+                "                PlaybackState state = controller.getPlaybackState();",
+                "                if (state != null && state.getState() == PlaybackState.STATE_PLAYING) {",
+                "                    MediaMetadata meta = controller.getMetadata();",
+                "                    if (meta != null) {",
+                "                        String title = meta.getString(MediaMetadata.METADATA_KEY_TITLE);",
+                "                        String artist = meta.getString(MediaMetadata.METADATA_KEY_ARTIST);",
+                "                        if (artist == null || artist.isEmpty()) {",
+                "                            artist = meta.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST);",
+                "                        }",
+                "                        if (title != null && !title.isEmpty()) {",
+                "                            ret.put(\"playing\", true);",
+                "                            ret.put(\"title\", title);",
+                "                            ret.put(\"artist\", artist != null ? artist : \"\");",
+                "                            call.resolve(ret);",
+                "                            return;",
+                "                        }",
+                "                    }",
+                "                }",
+                "            }",
+                "            ret.put(\"playing\", false);",
+                "            call.resolve(ret);",
+                "        } catch (SecurityException e) {",
+                "            ret.put(\"playing\", false);",
+                "            ret.put(\"needsPermission\", true);",
+                "            call.resolve(ret);",
+                "        } catch (Exception e) {",
+                "            ret.put(\"playing\", false);",
+                "            call.resolve(ret);",
+                "        }",
+                "    }",
+                "}"
+              ].join("\n") + "\n"
+            );
+
+            fs.writeFileSync(
+              path.join(pkgDir, "MainActivity.java"),
+              [
+                "package com.dorasocial.app;",
+                "",
+                "import android.content.res.Configuration;",
+                "import android.graphics.Color;",
+                "import android.os.Bundle;",
+                "import android.view.Window;",
+                "import android.view.WindowManager;",
+                "import androidx.core.view.WindowCompat;",
+                "import androidx.core.view.WindowInsetsControllerCompat;",
+                "import com.getcapacitor.BridgeActivity;",
+                "",
+                "public class MainActivity extends BridgeActivity {",
+                "    private void applySystemBarColors() {",
+                "        Window window = getWindow();",
+                "        if (window == null) return;",
+                "        WindowCompat.setDecorFitsSystemWindows(window, true);",
+                "        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);",
+                "        window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);",
+                "        boolean isNight = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;",
+                "        window.setStatusBarColor(Color.parseColor(\"#16794A\"));",
+                "        window.setNavigationBarColor(Color.parseColor(isNight ? \"#0C1116\" : \"#EEF3F8\"));",
+                "        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());",
+                "        if (controller != null) {",
+                "            controller.setAppearanceLightStatusBars(false);",
+                "            controller.setAppearanceLightNavigationBars(!isNight);",
+                "        }",
+                "    }",
+                "",
+                "    @Override",
+                "    public void onCreate(Bundle savedInstanceState) {",
+                "        registerPlugin(NowPlayingPlugin.class);",
+                "        super.onCreate(savedInstanceState);",
+                "        applySystemBarColors();",
+                "    }",
+                "",
+                "    @Override",
+                "    public void onResume() {",
+                "        super.onResume();",
+                "        applySystemBarColors();",
+                "    }",
+                "}"
+              ].join("\n") + "\n"
+            );
+
+            const manifestFile = "android/app/src/main/AndroidManifest.xml";
+            let xml = fs.readFileSync(manifestFile, "utf8");
+            if (!xml.includes("MediaNotificationListener")) {
+              const serviceTag = [
+                "        <service",
+                "            android:name=\".MediaNotificationListener\"",
+                "            android:label=\"Dora Música\"",
+                "            android:exported=\"true\"",
+                "            android:permission=\"android.permission.BIND_NOTIFICATION_LISTENER_SERVICE\">",
+                "            <intent-filter>",
+                "                <action android:name=\"android.service.notification.NotificationListenerService\" />",
+                "            </intent-filter>",
+                "        </service>",
+                "    </application>"
+              ].join("\n");
+              xml = xml.replace("</application>", serviceTag);
+              fs.writeFileSync(manifestFile, xml);
+            }
+          '
+
+      - name: Compilar APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Disponibilizar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: dora-social-android-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk

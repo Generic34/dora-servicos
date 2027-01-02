@@ -1,0 +1,456 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.35;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.35;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.25;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.2;
+}
+
+@layer base {
+  :root {
+    --font-display: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  html {
+    font-size: 16px;
+    background-color: #16794A;
+    overscroll-behavior-y: contain;
+  }
+
+  body {
+    background-color: #16794A;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    overscroll-behavior-y: contain;
+    font-family: var(--font-sans);
+    font-optical-sizing: auto;
+    color: #111827;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Crisp Substack-style ink rendering in Light Mode; keep Dark Mode antialiased */
+  html:not(.dark) body {
+    color: #111827;
+    font-weight: 450;
+    -webkit-font-smoothing: auto;
+    -moz-osx-font-smoothing: auto;
+    text-rendering: optimizeLegibility;
+  }
+
+  html.dark body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Light Mode high-contrast typography (Substack-style deep #111827 primary & #374151 secondary; Dark Mode untouched) */
+html:not(.dark) .font-light {
+  font-weight: 400;
+}
+
+html:not(.dark) .text-slate-900,
+html:not(.dark) .text-slate-800,
+html:not(.dark) .text-gray-900,
+html:not(.dark) .text-gray-800 {
+  color: #111827;
+}
+
+html:not(.dark) .text-slate-700,
+html:not(.dark) .text-slate-600,
+html:not(.dark) .text-gray-700,
+html:not(.dark) .text-gray-600 {
+  color: #273444;
+}
+
+html:not(.dark) .text-slate-500,
+html:not(.dark) .text-gray-500 {
+  color: #334155;
+}
+
+html:not(.dark) .text-slate-400,
+html:not(.dark) .text-gray-400 {
+  color: #475569;
+}
+
+html:not(.dark) .border-slate-200,
+html:not(.dark) .border-gray-200 {
+  border-color: #C4D0DD;
+}
+
+html:not(.dark) .border-slate-300,
+html:not(.dark) .border-gray-300,
+html:not(.dark) .border-\[\#CBD5E1\] {
+  border-color: #B6C4D4;
+}
+
+html:not(.dark) .bg-slate-100,
+html:not(.dark) .bg-gray-100 {
+  background-color: #E4ECF4;
+}
+
+html:not(.dark) input::placeholder,
+html:not(.dark) textarea::placeholder {
+  color: #475569;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar-button,
+.scrollbar-none::-webkit-scrollbar,
+.scrollbar-none::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.no-scrollbar,
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes qr-scan-line {
+  0%, 100% {
+    transform: translateY(-60px);
+    opacity: 0.65;
+  }
+  50% {
+    transform: translateY(60px);
+    opacity: 1;
+  }
+}
+
+.animate-qr-scan {
+  animation: qr-scan-line 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes splash-loader {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(0%);
+  }
+}
+
+.animate-splash-loader {
+  animation: splash-loader 1.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.safe-area-shell {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* Dora Desktop MSN-inspired surface & chrome helpers */
+.dora-desktop-header {
+  background: linear-gradient(180deg, #E6EEF6 0%, #F2F6FA 100%);
+  border-color: #B6C4D4;
+}
+
+html.dark .dora-desktop-header {
+  background: linear-gradient(180deg, #131B23 0%, #10171E 100%);
+  border-color: #24303C;
+}
+
+.dora-messenger-header {
+  background: linear-gradient(180deg, #CFE0F2 0%, #E3EEF9 58%, #F2F7FC 100%);
+  border-color: #C3D1E0;
+}
+
+html.dark .dora-messenger-header {
+  background: linear-gradient(180deg, #142231 0%, #101A25 60%, #0E161E 100%);
+  border-color: #243241;
+}
+
+.dora-login-top-fade {
+  background: linear-gradient(180deg, #E3EEF9 0%, #F4F8FC 46%, #FFFFFF 100%);
+}
+
+html.dark .dora-login-top-fade {
+  background: linear-gradient(180deg, #14212E 0%, #0F1720 48%, #0C1116 100%);
+}
+
+/* Subtle Dora signature geometric conversation texture with comfortable bubble contrast */
+.dora-chat-pattern {
+  background-color: #E6EDF4;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%2316794a' stroke-opacity='0.075' stroke-width='1.1'%3E%3Cpath d='M32 6L58 32L32 58L6 32Z'/%3E%3Ccircle cx='32' cy='32' r='6'/%3E%3Cpath d='M0 0L12 12M64 0L52 12M0 64L12 52M64 64L52 52'/%3E%3C/g%3E%3Cg fill='%231E3A5F' fill-opacity='0.06'%3E%3Ccircle cx='32' cy='6' r='1.5'/%3E%3Ccircle cx='58' cy='32' r='1.5'/%3E%3Ccircle cx='32' cy='58' r='1.5'/%3E%3Ccircle cx='6' cy='32' r='1.5'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 64px 64px;
+}
+
+html.dark .dora-chat-pattern {
+  background-color: #0B1218;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%2334D399' stroke-opacity='0.07' stroke-width='1.1'%3E%3Cpath d='M32 6L58 32L32 58L6 32Z'/%3E%3Ccircle cx='32' cy='32' r='6'/%3E%3Cpath d='M0 0L12 12M64 0L52 12M0 64L12 52M64 64L52 52'/%3E%3C/g%3E%3Cg fill='%2394A3B8' fill-opacity='0.07'%3E%3Ccircle cx='32' cy='6' r='1.5'/%3E%3Ccircle cx='58' cy='32' r='1.5'/%3E%3Ccircle cx='32' cy='58' r='1.5'/%3E%3Ccircle cx='6' cy='32' r='1.5'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 64px 64px;
+}
+
+/* Smooth draggable range slider for Font Size accessibility setting */
+.dora-font-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  border-radius: 9999px;
+  outline: none;
+  cursor: pointer;
+  touch-action: pan-x;
+}
+
+.dora-font-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: #16794a;
+  border: 3px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(22, 121, 74, 0.35), 0 0 0 1px rgba(22, 121, 74, 0.18);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.dora-font-slider:active::-webkit-slider-thumb {
+  transform: scale(1.14);
+  box-shadow: 0 0 0 6px rgba(22, 121, 74, 0.18);
+}
+
+.dora-font-slider::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: #16794a;
+  border: 3px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(22, 121, 74, 0.35), 0 0 0 1px rgba(22, 121, 74, 0.18);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.dora-font-slider:active::-moz-range-thumb {
+  transform: scale(1.14);
+  box-shadow: 0 0 0 6px rgba(22, 121, 74, 0.18);
+}
+
+html.dark .dora-font-slider::-webkit-slider-thumb {
+  background: #34D399;
+  border-color: #10171E;
+  box-shadow: 0 2px 8px rgba(52, 211, 153, 0.35), 0 0 0 1px rgba(52, 211, 153, 0.3);
+}
+
+html.dark .dora-font-slider:active::-webkit-slider-thumb {
+  box-shadow: 0 0 0 6px rgba(52, 211, 153, 0.22);
+}
+
+html.dark .dora-font-slider::-moz-range-thumb {
+  background: #34D399;
+  border-color: #10171E;
+  box-shadow: 0 2px 8px rgba(52, 211, 153, 0.35), 0 0 0 1px rgba(52, 211, 153, 0.3);
+}
+
+html.dark .dora-font-slider:active::-moz-range-thumb {
+  box-shadow: 0 0 0 6px rgba(52, 211, 153, 0.22);
+}
+
+@keyframes dora-nudge-shake {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  15% {
+    transform: translate3d(-5px, -2px, 0);
+  }
+  30% {
+    transform: translate3d(5px, 2px, 0);
+  }
+  45% {
+    transform: translate3d(-4px, 1px, 0);
+  }
+  60% {
+    transform: translate3d(4px, -1px, 0);
+  }
+  75% {
+    transform: translate3d(-2px, 1px, 0);
+  }
+  90% {
+    transform: translate3d(2px, 0, 0);
+  }
+}
+
+.animate-dora-nudge {
+  animation: dora-nudge-shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+
+/* Dora Heart Like Animation: liquid wave fill + lub-dub pulse + expanding heart echo */
+@keyframes doraHeartLubDub {
+  0% {
+    transform: scale(1);
+  }
+  18% {
+    transform: scale(0.84) rotate(-6deg);
+  }
+  38% {
+    transform: scale(1.24) rotate(3deg);
+  }
+  56% {
+    transform: scale(0.95) rotate(-1deg);
+  }
+  74% {
+    transform: scale(1.13) rotate(1deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes doraWaveSlosh {
+  0% {
+    transform: translateX(0px);
+  }
+  100% {
+    transform: translateX(-24px);
+  }
+}
+
+@keyframes doraHeartEchoExpand {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+
+.dora-liquid-level {
+  transform: translateY(26px);
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dora-liquid-level.is-liked {
+  transform: translateY(-2px);
+}
+
+.dora-wave-slosh {
+  animation: doraWaveSlosh 0.7s ease-in-out both;
+}
+
+.dora-heart-lubdub {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: doraHeartLubDub 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dora-heart-echo {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  animation: doraHeartEchoExpand 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* OrganizingLoader 3-box stacking animation (strictly outside @layer) */
+@keyframes doraOrganizeBox1 {
+  0%, 10% {
+    transform: translate(-11px, 0px) rotate(-13deg) scale(1, 1);
+  }
+  22% {
+    transform: translate(-4px, -11px) rotate(3deg) scale(0.98, 1.03);
+  }
+  32% {
+    transform: translate(0px, 0px) rotate(0deg) scale(1.04, 0.95);
+  }
+  37%, 84% {
+    transform: translate(0px, 0px) rotate(0deg) scale(1, 1);
+  }
+  94%, 100% {
+    transform: translate(-11px, 0px) rotate(-13deg) scale(1, 1);
+  }
+}
+
+@keyframes doraOrganizeBox2 {
+  0%, 20% {
+    transform: translate(12px, -1px) rotate(15deg) scale(1, 1);
+  }
+  34% {
+    transform: translate(4px, -13px) rotate(-3deg) scale(0.98, 1.03);
+  }
+  45% {
+    transform: translate(0px, 0px) rotate(0deg) scale(1.04, 0.95);
+  }
+  50%, 84% {
+    transform: translate(0px, 0px) rotate(0deg) scale(1, 1);
+  }
+  94%, 100% {
+    transform: translate(12px, -1px) rotate(15deg) scale(1, 1);
+  }
+}
+
+@keyframes doraOrganizeBox3 {
+  0%, 34% {
+    transform: translate(-13px, 14px) rotate(-20deg) scale(1, 1);
+  }
+  50% {
+    transform: translate(-2px, -14px) rotate(4deg) scale(0.97, 1.04);
+  }
+  61% {
+    transform: translate(0px, 0px) rotate(0deg) scale(1.05, 0.94);
+  }
+  66%, 84% {
+    transform: translate(0px, 0px) rotate(0deg) scale(1, 1);
+  }
+  94%, 100% {
+    transform: translate(-13px, 14px) rotate(-20deg) scale(1, 1);
+  }
+}
+
+.dora-box-1 {
+  transform-box: view-box;
+  transform-origin: 45px 68px;
+  animation: doraOrganizeBox1 4.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.dora-box-2 {
+  transform-box: view-box;
+  transform-origin: 75px 68px;
+  animation: doraOrganizeBox2 4.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.dora-box-3 {
+  transform-box: view-box;
+  transform-origin: 60px 44px;
+  animation: doraOrganizeBox3 4.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-qr-scan,
+  .animate-splash-loader,
+  .animate-dora-nudge {
+    animation: none;
+  }
+}
